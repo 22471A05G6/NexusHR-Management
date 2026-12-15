@@ -47,7 +47,7 @@ public class DepartmentService {
         d.setDescription(req.description());
         return toResponse(repo.save(d));
     }
-
+  
     public void delete(Long id) {
         repo.delete(getOrThrow(id));
     }
