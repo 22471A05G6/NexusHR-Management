@@ -22,6 +22,7 @@ public class RoleBasedPermissions {
                 Permission.APPROVE_LEAVE,
                 Permission.APPROVE_WFH,
                 Permission.VIEW_HOLIDAY,
+                Permission.MANAGE_HOLIDAY,
                 Permission.RUN_PAYROLL,
                 Permission.VIEW_PAYROLL,
                 Permission.VIEW_ANALYTICS));
@@ -36,6 +37,7 @@ public class RoleBasedPermissions {
                 Permission.MARK_ATTENDANCE,
                 Permission.VIEW_ALL_ATTENDANCE,
                 Permission.VIEW_HOLIDAY,
+                Permission.MANAGE_HOLIDAY,
                 Permission.APPLY_WFH,
                 Permission.APPROVE_WFH,
                 Permission.VIEW_PAYROLL));
