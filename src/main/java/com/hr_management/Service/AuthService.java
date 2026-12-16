@@ -22,6 +22,7 @@ public class AuthService {
     private final UserAuthRepository repo;
     private final PasswordEncoder encoder;
     private final JwtTokenUtil jwt;
+    private final RefreshTokenService refreshTokens;
 
     public void register(RegisterRequest req) {
         if (repo.existsByUserEmail(req.userEmail())) {
@@ -42,6 +43,15 @@ public class AuthService {
         if (!encoder.matches(req.password(), user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
-        return new AuthResponse(jwt.generateToken(user), user.getRole().name());
+        return new AuthResponse(jwt.generateToken(user), refreshTokens.issue(user), user.getRole().name());
+    }
+
+    public AuthResponse refresh(String refreshToken) {
+        RefreshTokenService.Rotated r = refreshTokens.rotate(refreshToken);
+        return new AuthResponse(jwt.generateToken(r.user()), r.refreshToken(), r.user().getRole().name());
+    }
+
+    public void logout(String refreshToken) {
+        refreshTokens.revoke(refreshToken);
     }
 }

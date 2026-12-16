@@ -19,15 +19,16 @@ import io.jsonwebtoken.security.Keys;
 @Component
 public class JwtTokenUtil {
 
-    private static final long EXPIRE_MS = 1000L * 60 * 60 * 12; // 12 hours
-
+    private final long expireMs;
     private final SecretKey key;
 
-    public JwtTokenUtil(@Value("${jwt.secret}") String secret) {
+    public JwtTokenUtil(@Value("${jwt.secret}") String secret,
+                        @Value("${jwt.access-minutes:60}") long accessMinutes) {
         if (secret == null || secret.length() < 32) {
             throw new IllegalStateException("jwt.secret must be at least 32 characters");
         }
         this.key = Keys.hmacShaKeyFor(secret.getBytes());
+        this.expireMs = accessMinutes * 60 * 1000L;
     }
 
     public String generateToken(UserAuth user) {
@@ -42,7 +43,7 @@ public class JwtTokenUtil {
                 .claim("role", user.getRole().name())
                 .claim("permissions", permNames)
                 .issuedAt(now)
-                .expiration(new Date(now.getTime() + EXPIRE_MS))
+                .expiration(new Date(now.getTime() + expireMs))
                 .signWith(key)
                 .compact();
     }
