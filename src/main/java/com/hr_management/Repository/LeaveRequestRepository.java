@@ -2,6 +2,7 @@ package com.hr_management.Repository;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -43,4 +44,8 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
                           @Param("statuses") Collection<LeaveStatus> statuses,
                           @Param("start") LocalDate start,
                           @Param("end") LocalDate end);
+
+    // New: approved leaves of one type that touch a given period (used by payroll)
+    List<LeaveRequest> findByEmployee_IdAndLeaveTypeAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+            Long employeeId, LeaveType type, LeaveStatus status, LocalDate periodEnd, LocalDate periodStart);
 }
