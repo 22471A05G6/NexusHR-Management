@@ -25,6 +25,8 @@ public class RoleBasedPermissions {
                 Permission.MANAGE_HOLIDAY,
                 Permission.RUN_PAYROLL,
                 Permission.VIEW_PAYROLL,
+                Permission.MANAGE_PERFORMANCE,
+                Permission.VIEW_PERFORMANCE,
                 Permission.VIEW_ANALYTICS));
 
         perm.put(Role.HR, EnumSet.of(
@@ -40,7 +42,10 @@ public class RoleBasedPermissions {
                 Permission.MANAGE_HOLIDAY,
                 Permission.APPLY_WFH,
                 Permission.APPROVE_WFH,
-                Permission.VIEW_PAYROLL));
+                Permission.VIEW_PAYROLL,
+                Permission.MANAGE_PERFORMANCE,
+                Permission.VIEW_PERFORMANCE,
+                Permission.GIVE_FEEDBACK));
 
         perm.put(Role.EMPLOYEE, EnumSet.of(
                 Permission.APPLY_LEAVE,
@@ -48,7 +53,9 @@ public class RoleBasedPermissions {
                 Permission.MARK_ATTENDANCE,
                 Permission.VIEW_HOLIDAY,
                 Permission.APPLY_WFH,
-                Permission.VIEW_PAYROLL));
+                Permission.VIEW_PAYROLL,
+                Permission.VIEW_PERFORMANCE,
+                Permission.GIVE_FEEDBACK));
 
         return perm;
     }
