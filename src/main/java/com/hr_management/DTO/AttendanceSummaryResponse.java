@@ -11,5 +11,6 @@ public record AttendanceSummaryResponse(
         long late,
         long halfDay,
         long notCheckedIn,
+        String holidayName,
         List<AttendanceResponse> records
 ) {}

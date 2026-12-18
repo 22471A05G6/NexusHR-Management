@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.hr_management.DTO.FeedbackRequest;
 import com.hr_management.DTO.FeedbackSummary;
+import com.hr_management.DTO.GoalCompletionRequest;
 import com.hr_management.DTO.GoalInput;
 import com.hr_management.DTO.GoalRating;
 import com.hr_management.DTO.GoalResponse;
@@ -31,6 +32,7 @@ import com.hr_management.DTO.ReviewResponse;
 import com.hr_management.DTO.ScorecardResponse;
 import com.hr_management.DTO.TrendPoint;
 import com.hr_management.ENUM.ReviewStatus;
+import com.hr_management.ENUM.Role;
 import com.hr_management.Entity.Employee;
 import com.hr_management.Entity.Feedback;
 import com.hr_management.Entity.PerformanceReview;
@@ -52,6 +54,7 @@ public class PerformanceService {
     private final PerformanceReviewRepository reviewRepo;
     private final FeedbackRepository feedbackRepo;
     private final EmployeeRepository employeeRepo;
+    private final NotificationService notificationService;
 
     public ReviewResponse createGoalSet(GoalSetRequest req, String reviewerEmail) {
         Employee employee = employeeById(req.employeeId());
@@ -70,9 +73,9 @@ public class PerformanceService {
         }
 
         long rated = req.goals().stream().filter(g -> g.rating() != null).count();
-        if (rated != 0 && rated != req.goals().size()) {
+        if (rated > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Rate every goal or none of them");
+                    "Goal ratings are provided by HR after the employee submits their work");
         }
 
         PerformanceReview review = PerformanceReview.builder()
@@ -91,10 +94,38 @@ public class PerformanceService {
                     .rating(g.rating())
                     .build());
         }
-        if (rated == req.goals().size()) {
-            complete(review);
+        PerformanceReview saved = reviewRepo.save(review);
+        notificationService.notifyEmail(employee.getUserAuth().getUserEmail(),
+                "New performance goals assigned", "A new goal set was assigned for " + req.period() + ".",
+                "GOALS_ASSIGNED", "/performance");
+        return toResponse(saved);
+    }
+
+    public ReviewResponse submitCompletion(Long id, String employeeEmail, GoalCompletionRequest req) {
+        PerformanceReview review = getReview(id);
+        if (!isOwner(review.getEmployee(), employeeEmail)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "You can only submit completion for your own goals");
         }
-        return toResponse(reviewRepo.save(review));
+        if (review.getStatus() != ReviewStatus.GOALS_SET) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This goal set is already completed");
+        }
+        if (review.getSubmittedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This goal set has already been submitted for review");
+        }
+
+        review.setCompletionNotes(req.completionNotes().trim());
+        review.setSubmittedAt(LocalDateTime.now(ZONE));
+        PerformanceReview saved = reviewRepo.save(review);
+        List<Role> approvers = review.getEmployee().getUserAuth().getRole() == Role.HR
+                ? List.of(Role.ADMIN)
+                : List.of(Role.HR, Role.ADMIN);
+        notificationService.notifyRoles(approvers, employeeEmail,
+                "Goal completion submitted",
+                review.getEmployee().getFirstName() + " " + review.getEmployee().getLastName()
+                        + " submitted goals for " + review.getPeriod() + " review.",
+                "GOAL_SUBMISSION", "/performance");
+        return toResponse(saved);
     }
 
     public ReviewResponse rate(Long id, RatingsRequest req, String reviewerEmail) {
@@ -102,6 +133,10 @@ public class PerformanceService {
         ensureNotSelf(review.getEmployee(), reviewerEmail);
         if (review.getStatus() != ReviewStatus.GOALS_SET) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This review is already completed");
+        }
+        if (review.getSubmittedAt() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The employee must submit this goal set before it can be reviewed");
         }
 
         Map<Long, Integer> byGoal = new HashMap<>();
@@ -123,7 +158,12 @@ public class PerformanceService {
         }
         review.setReviewedBy(reviewerEmail);
         complete(review);
-        return toResponse(reviewRepo.save(review));
+        PerformanceReview saved = reviewRepo.save(review);
+        notificationService.notifyEmail(review.getEmployee().getUserAuth().getUserEmail(),
+                "Performance review completed",
+                "Your goals for " + review.getPeriod() + " have been reviewed.",
+                "GOAL_REVIEW", "/performance");
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -146,6 +186,15 @@ public class PerformanceService {
     public PageResponse<ReviewResponse> mine(String email, int page, int size) {
         Employee e = employeeOf(email);
         return toPage(reviewRepo.findByEmployee_Id(e.getId(), pageable(page, size)));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ReviewResponse> submissions(String reviewerEmail, int page, int size) {
+        PageRequest request = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.ASC, "submittedAt"));
+        return toPage(reviewRepo.findSubmissionsForReviewer(ReviewStatus.GOALS_SET, reviewerEmail, request));
     }
 
     @Transactional(readOnly = true)
@@ -303,6 +352,7 @@ public class PerformanceService {
                 .toList();
         return new ReviewResponse(r.getId(), e.getId(), e.getFirstName() + " " + e.getLastName(),
                 r.getPeriod(), r.getStatus().name(), r.getFinalScore(), r.getSummary(), goals,
-                r.getReviewedBy(), r.getCreatedAt(), r.getCompletedAt());
+                r.getReviewedBy(), r.getCreatedAt(), r.getCompletedAt(),
+                r.getCompletionNotes(), r.getSubmittedAt());
     }
 }

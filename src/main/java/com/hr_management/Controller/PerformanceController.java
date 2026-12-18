@@ -9,11 +9,14 @@ import org.springframework.web.bind.annotation.*;
 
 import com.hr_management.DTO.FeedbackRequest;
 import com.hr_management.DTO.FeedbackSummary;
+import com.hr_management.DTO.EmployeeDirectoryItem;
+import com.hr_management.DTO.GoalCompletionRequest;
 import com.hr_management.DTO.GoalSetRequest;
 import com.hr_management.DTO.PageResponse;
 import com.hr_management.DTO.RatingsRequest;
 import com.hr_management.DTO.ReviewResponse;
 import com.hr_management.DTO.ScorecardResponse;
+import com.hr_management.Service.EmployeeService;
 import com.hr_management.Service.PerformanceService;
 
 import jakarta.validation.Valid;
@@ -25,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 public class PerformanceController {
 
     private final PerformanceService service;
+    private final EmployeeService employeeService;
 
     @PostMapping("/goal-sets")
     @ResponseStatus(HttpStatus.CREATED)
@@ -40,6 +44,14 @@ public class PerformanceController {
         return service.rate(id, req, auth.getName());
     }
 
+    @PutMapping("/goal-sets/{id}/submit")
+    @PreAuthorize("hasAuthority('VIEW_PERFORMANCE')")
+    public ReviewResponse submitCompletion(@PathVariable Long id,
+                                           @Valid @RequestBody GoalCompletionRequest req,
+                                           Authentication auth) {
+        return service.submitCompletion(id, auth.getName(), req);
+    }
+
     @GetMapping("/goal-sets")
     @PreAuthorize("hasAuthority('MANAGE_PERFORMANCE')")
     public PageResponse<ReviewResponse> list(
@@ -48,6 +60,15 @@ public class PerformanceController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return service.list(employeeId, period, page, size);
+    }
+
+    @GetMapping("/goal-sets/submissions")
+    @PreAuthorize("hasAuthority('MANAGE_PERFORMANCE')")
+    public PageResponse<ReviewResponse> submissions(
+            Authentication auth,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return service.submissions(auth.getName(), page, size);
     }
 
     @GetMapping("/goal-sets/me")
@@ -75,6 +96,16 @@ public class PerformanceController {
     @PreAuthorize("hasAuthority('GIVE_FEEDBACK')")
     public void feedback(@Valid @RequestBody FeedbackRequest req, Authentication auth) {
         service.giveFeedback(auth.getName(), req);
+    }
+
+    @GetMapping("/feedback/recipients")
+    @PreAuthorize("hasAuthority('GIVE_FEEDBACK')")
+    public PageResponse<EmployeeDirectoryItem> feedbackRecipients(
+            Authentication auth,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return employeeService.feedbackRecipients(auth.getName(), search, page, size);
     }
 
     @GetMapping("/feedback/{employeeId}")

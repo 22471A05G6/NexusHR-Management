@@ -43,11 +43,16 @@ public class PerformanceReview {
     @Column(length = 500)
     private String summary;
 
+    @Column(length = 2000)
+    private String completionNotes;
+
     @Column(nullable = false)
     private String reviewedBy;
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
+
+    private LocalDateTime submittedAt;
 
     private LocalDateTime completedAt;
 

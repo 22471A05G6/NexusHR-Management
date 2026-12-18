@@ -45,7 +45,8 @@ public class RoleBasedPermissions {
                 Permission.VIEW_PAYROLL,
                 Permission.MANAGE_PERFORMANCE,
                 Permission.VIEW_PERFORMANCE,
-                Permission.GIVE_FEEDBACK));
+                Permission.GIVE_FEEDBACK,
+                Permission.VIEW_ANALYTICS));
 
         perm.put(Role.EMPLOYEE, EnumSet.of(
                 Permission.APPLY_LEAVE,

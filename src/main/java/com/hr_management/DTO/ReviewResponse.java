@@ -15,5 +15,7 @@ public record ReviewResponse(
         List<GoalResponse> goals,
         String reviewedBy,
         LocalDateTime createdAt,
-        LocalDateTime completedAt
+        LocalDateTime completedAt,
+        String completionNotes,
+        LocalDateTime submittedAt
 ) {}

@@ -26,6 +26,7 @@ import com.hr_management.DTO.PageResponse;
 import com.hr_management.ENUM.EmployeeStatus;
 import com.hr_management.ENUM.LeaveStatus;
 import com.hr_management.ENUM.LeaveType;
+import com.hr_management.ENUM.Role;
 import com.hr_management.Entity.Employee;
 import com.hr_management.Entity.Holiday;
 import com.hr_management.Entity.LeaveRequest;
@@ -52,11 +53,12 @@ public class LeaveService {
     private final LeaveRequestRepository leaveRepo;
     private final EmployeeRepository employeeRepo;
     private final HolidayRepository holidayRepo;
+    private final NotificationService notificationService;
 
     public LeaveResponse apply(String email, LeaveApplyRequest req) {
         Employee employee = employeeOf(email);
         if (employee.getStatus() != EmployeeStatus.ACTIVE) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Inactive employees cannot apply for leave");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only active employees can apply for leave");
         }
         if (req.endDate().isBefore(req.startDate())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End date cannot be before start date");
@@ -103,6 +105,10 @@ public class LeaveService {
                 .status(LeaveStatus.PENDING)
                 .createdAt(LocalDateTime.now(ZONE))
                 .build());
+        notificationService.notifyRoles(List.of(Role.HR, Role.ADMIN), email,
+                "Leave request submitted", employee.getFirstName() + " " + employee.getLastName()
+                        + " requested " + days + " day(s) of " + req.type() + " leave.",
+                "LEAVE_REQUEST", "/leaves");
         return toResponse(saved);
     }
 
@@ -131,7 +137,13 @@ public class LeaveService {
         leave.setReviewedBy(reviewerEmail);
         leave.setReviewedAt(LocalDateTime.now(ZONE));
         leave.setReviewComment(comment);
-        return toResponse(leaveRepo.save(leave));
+        LeaveRequest saved = leaveRepo.save(leave);
+        notificationService.notifyEmail(leave.getEmployee().getUserAuth().getUserEmail(),
+                approve ? "Leave request approved" : "Leave request declined",
+                "Your " + leave.getLeaveType() + " leave request was "
+                        + (approve ? "approved." : "declined."),
+                "LEAVE_DECISION", "/leaves");
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
